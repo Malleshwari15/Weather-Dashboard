@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Weather Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to right, #2980b9, #6dd5fa);
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+      color: #fff;
+    }
+
+    h1 {
+      margin-bottom: 20px;
+    }
+
+    #dashboard {
+      background: #ffffff20;
+      padding: 20px;
+      border-radius: 12px;
+      max-width: 700px;
+      margin: auto;
+      box-shadow: 0 0 10px rgba(0,0,0,0.3);
+    }
+
+    input, button {
+      padding: 10px;
+      margin: 10px;
+      font-size: 16px;
+      border-radius: 5px;
+      border: none;
+    }
+
+    input {
+      width: 60%;
+    }
+
+    button {
+      background-color: #fff;
+      color: #007BFF;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .weather-info, .forecast {
+      margin-top: 20px;
+    }
+
+    .forecast-day {
+      display: inline-block;
+      width: 120px;
+      margin: 10px;
+      background: #ffffff30;
+      border-radius: 8px;
+      padding: 10px;
+      color: #fff;
+    }
+
+    .forecast-day img {
+      width: 50px;
+    }
+
+    .history {
+      margin-top: 30px;
+    }
+
+    .history button {
+      background-color: #ffffff50;
+      color: #fff;
+      margin: 5px;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🌤️ Weather Dashboard</h1>
+  <div id="dashboard">
+    <input type="text" id="cityInput" placeholder="Enter city name" />
+    <button onclick="getWeather()">Search</button>
+
+    <div class="history">
+      <h3>Search History</h3>
+      <div id="historyButtons"></div>
+    </div>
+
+    <div class="weather-info" id="weatherResult"></div>
+    <div class="forecast" id="forecastResult"></div>
+  </div>
+
+  <script>
+    const apiKey = 'a5e73b7f327ed50217f8605265a256c3'; // Replace with your OpenWeatherMap API key
+
+    function saveToHistory(city) {
+      let history = JSON.parse(localStorage.getItem('weatherHistory')) || [];
+      city = city.trim();
+      if (!history.includes(city)) {
+        history.unshift(city); // add to beginning
+        if (history.length > 10) history.pop(); // limit to 10
+        localStorage.setItem('weatherHistory', JSON.stringify(history));
+        displayHistory();
+      }
+    }
+
+    function displayHistory() {
+      const historyContainer = document.getElementById('historyButtons');
+      let history = JSON.parse(localStorage.getItem('weatherHistory')) || [];
+      historyContainer.innerHTML = '';
+      history.forEach(city => {
+        const btn = document.createElement('button');
+        btn.textContent = city;
+        btn.onclick = () => getWeather(city);
+        historyContainer.appendChild(btn);
+      });
+    }
+
+    async function getWeather(cityFromHistory = null) {
+      const city = cityFromHistory || document.getElementById('cityInput').value;
+      if (!city) {
+        alert("Please enter a city name.");
+        return;
+      }
+
+      const weatherUrl = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+      const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${apiKey}&units=metric`;
+
+      try {
+        const weatherRes = await fetch(weatherUrl);
+        if (!weatherRes.ok) throw new Error("City not found.");
+        const weatherData = await weatherRes.json();
+
+        document.getElementById("weatherResult").innerHTML = `
+          <h2>${weatherData.name}, ${weatherData.sys.country}</h2>
+          <img src="https://openweathermap.org/img/wn/${weatherData.weather[0].icon}@2x.png" alt="${weatherData.weather[0].description}">
+          <p><strong>Temperature:</strong> ${weatherData.main.temp}°C</p>
+          <p><strong>Condition:</strong> ${weatherData.weather[0].description}</p>
+          <p><strong>Humidity:</strong> ${weatherData.main.humidity}%</p>
+          <p><strong>Wind:</strong> ${weatherData.wind.speed} m/s</p>
+        `;
+
+        const forecastRes = await fetch(forecastUrl);
+        const forecastData = await forecastRes.json();
+
+        let forecastHTML = '<h3>5-Day Forecast</h3>';
+        const forecastList = forecastData.list;
+
+        for (let i = 0; i < forecastList.length; i += 8) {
+          const item = forecastList[i];
+          const date = new Date(item.dt_txt);
+          forecastHTML += `
+            <div class="forecast-day">
+              <p><strong>${date.toLocaleDateString()}</strong></p>
+              <img src="https://openweathermap.org/img/wn/${item.weather[0].icon}.png" alt="${item.weather[0].description}">
+              <p>${item.main.temp.toFixed(1)}°C</p>
+              <p>${item.weather[0].main}</p>
+            </div>
+          `;
+        }
+
+        document.getElementById("forecastResult").innerHTML = forecastHTML;
+
+        if (!cityFromHistory) saveToHistory(city);
+
+      } catch (error) {
+        alert(error.message);
+        document.getElementById("weatherResult").innerHTML = "";
+        document.getElementById("forecastResult").innerHTML = "";
+      }
+    }
+
+    // Load history on page load
+    window.onload = displayHistory;
+  </script>
+</body>
+</html>
